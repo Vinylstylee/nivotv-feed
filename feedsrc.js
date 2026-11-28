@@ -36,12 +36,28 @@
         { k: "soccer/mex.1", n: "Liga MX", ic: "LIGA MX", w: 62 }
     ];
 
-    // Noticias DEPORTIVAS en espanol (RSS publicos de Google Noticias, edicion Colombia; sin clave).
-    // Los titulares vienen como "Titular - Medio"; parseRss separa el medio. Puedes cambiarlas con NEWS_FEEDS.
+    // Noticias en espanol (RSS publicos de Google Noticias, edicion Colombia; sin clave), por TEMAS.
+    //   c = tema (etiqueta de color en la cinta), w = peso (cuanto aparece frente a los demas), k = cuantas guarda.
+    // Deportes con prioridad (futbol, NBA, tenis); luego otros deportes, tecnologia, economia, gaming y cine.
+    // Los titulares llegan como "Titular - Medio": se separa el medio y NO se muestra.
+    function gn(q) { return "https://news.google.com/rss/search?q=" + q + "+when:1d&hl=es-419&gl=CO&ceid=CO:es-419"; }
     S.NEWS_FEEDS = [
-        { n: "Deportes", u: "https://news.google.com/rss/headlines/section/topic/SPORTS?hl=es-419&gl=CO&ceid=CO:es-419" },
-        { n: "Fútbol", u: "https://news.google.com/rss/search?q=f%C3%BAtbol+when:1d&hl=es-419&gl=CO&ceid=CO:es-419" }
+        { n: "Fútbol", c: "fut", w: 5, u: gn("f%C3%BAtbol") },
+        { n: "Fútbol colombiano", c: "fut", w: 5, u: gn("f%C3%BAtbol+colombiano+OR+Selecci%C3%B3n+Colombia") },
+        { n: "NBA", c: "nba", w: 4, u: gn("NBA") },
+        { n: "Tenis", c: "ten", w: 3, u: gn("tenis+ATP+OR+WTA+OR+Grand+Slam") },
+        { n: "Fórmula 1", c: "dep", w: 2, u: gn("F%C3%B3rmula+1") },
+        { n: "Ciclismo", c: "dep", w: 2, u: gn("ciclismo") },
+        { n: "Béisbol", c: "dep", w: 2, u: gn("MLB+b%C3%A9isbol") },
+        { n: "UFC y boxeo", c: "dep", w: 2, u: gn("UFC+OR+boxeo") },
+        { n: "Tecnología", c: "tec", w: 3, u: gn("tecnolog%C3%ADa+inteligencia+artificial+OR+celulares") },
+        { n: "Economía", c: "eco", w: 3, u: gn("econom%C3%ADa+d%C3%B3lar+OR+inflaci%C3%B3n+Colombia") },
+        { n: "Videojuegos", c: "gam", w: 2, u: gn("videojuegos+PlayStation+OR+Xbox+OR+Nintendo") },
+        { n: "Cine y series", c: "cin", w: 2, u: gn("cine+estrenos+OR+series+Netflix") }
     ];
+
+    // etiqueta que se muestra en la cinta para cada tema
+    S.CAT_LABEL = { fut: "FÚTBOL", nba: "NBA", ten: "TENIS", dep: "DEPORTES", tec: "TECNOLOGÍA", eco: "ECONOMÍA", gam: "GAMING", cin: "CINE" };
 
     // Respaldo de eventos: TheSportsDB (clave gratuita publica 123). id = liga en TheSportsDB
     S.TSDB_LEAGUES = [
@@ -291,6 +307,83 @@
         return out;
     };
 
+    /* ---------- Calidad de titulares: solo los que se leen claros y completos ---------- */
+
+    function words(t) {
+        var w = String(t).toLowerCase().replace(/[^a-z0-9áéíóúñü ]/g, " ").split(/\s+/), o = [], i;
+        for (i = 0; i < w.length; i++) { if (w[i].length > 3) { o.push(w[i]); } }
+        return o;
+    }
+
+    function similar(a, b) {
+        var wa = words(a), wb = words(b), inter = 0, i, m = {};
+        if (!wa.length || !wb.length) { return false; }
+        for (i = 0; i < wa.length; i++) { m[wa[i]] = 1; }
+        for (i = 0; i < wb.length; i++) { if (m[wb[i]]) { inter++; } }
+        return inter / (wa.length + wb.length - inter) > 0.55;
+    }
+
+    var BAD = /(\ben vivo\b|minuto a minuto|\bvideo\b|\bfotos?\b|galer[ií]a|\bsuscr[ií]b|\bm[aá]s noticias\b|\bdirecto\b|[?]\s*$|\bno vas a creer|\bimpactante|\bincre[ií]ble\b|\bte (?:sorprender|dejar)|\bqu[eé] (?:hay|pasa) con\b|^\W*(?:así|esto|este es|estos son|estas son)\b)/i;
+
+    // puntaje de un titular (0 = descartar). now: ms UTC
+    S.headlineScore = function (n, now) {
+        var ti = n.ti, len = ti.length, up = 0, i, c, sc = 3, age;
+        if (len < 42 || len > 118) { return 0; }
+        if (/(…|\.\.\.|:|,|\bde|\bla|\bel|\ben|\bcon|\by|\bque)\s*$/i.test(ti)) { return 0; }   // cortado
+        if (ti.split(" ").length < 6) { return 0; }
+        if (BAD.test(ti)) { return 0; }
+        for (i = 0; i < len; i++) { c = ti.charAt(i); if (c >= "A" && c <= "Z") { up++; } }
+        if (up / len > 0.45) { return 0; }                                      // TODO EN MAYUSCULAS
+        if (/\d/.test(ti)) { sc += 2; }                                         // cifras, marcadores, fechas
+        if (/\b[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+ [A-ZÁÉÍÓÚÑ][a-záéíóúñ]+/.test(ti.substr(1))) { sc += 1; }   // nombres propios
+        if (len >= 55 && len <= 100) { sc += 1; }
+        if (n.t) {
+            age = (now - n.t) / 3600000;
+            if (age > 36) { return 0; }
+            sc += age < 6 ? 3 : (age < 14 ? 2 : (age < 24 ? 1 : 0));
+        }
+        return sc;
+    };
+
+    // deja los mejores titulares de una lista (sin repetidos), ya con el tema
+    S.pickNews = function (list, c, keep, now, taken) {
+        var scored = [], out = [], i, j, dup, n;
+        for (i = 0; i < list.length; i++) {
+            n = list[i];
+            n.c = c;
+            n.sc = S.headlineScore(n, now);
+            if (n.sc > 0) { scored.push(n); }
+        }
+        scored.sort(function (a, b) { return b.sc - a.sc; });
+        for (i = 0; i < scored.length && out.length < keep; i++) {
+            dup = false;
+            for (j = 0; j < taken.length; j++) { if (similar(scored[i].ti, taken[j].ti)) { dup = true; break; } }
+            if (!dup) { out.push(scored[i]); taken.push(scored[i]); }
+        }
+        return out;
+    };
+
+    // mezcla por temas segun su peso (los deportes principales salen mas), sin que se juntes dos del mismo tema
+    S.mixTopics = function (groups, max) {
+        var out = [], credit = {}, pos = {}, k, best, bestV, last = "", any = true, guard = 0;
+        for (k in groups) { if (groups.hasOwnProperty(k)) { credit[k] = 0; pos[k] = 0; } }
+        while (out.length < max && any && guard++ < 500) {
+            any = false; best = ""; bestV = -1;
+            for (k in groups) {
+                if (!groups.hasOwnProperty(k) || pos[k] >= groups[k].items.length) { continue; }
+                any = true;
+                credit[k] += groups[k].w;
+                if (k !== last && credit[k] > bestV) { best = k; bestV = credit[k]; }
+            }
+            if (!any) { break; }
+            if (!best) { for (k in groups) { if (groups.hasOwnProperty(k) && pos[k] < groups[k].items.length) { best = k; break; } } }
+            credit[best] -= 10;
+            out.push(groups[best].items[pos[best]++]);
+            last = best;
+        }
+        return out;
+    };
+
     /* ---------- TheSportsDB ---------- */
 
     S.tsdbEvents = function (json, lg) {
@@ -339,7 +432,6 @@
         var d0 = S.ymdDash(S.dayStart(now) + 5 * 3600000 + 3600000);
         var d1 = S.ymdDash(S.dayStart(now) + 86400000 + 6 * 3600000);
         var events = [];
-        var newsLists = [];
         var diag = [];
 
         function pool(tasks, n, done) {
@@ -398,30 +490,38 @@
             });
         }
 
+        var groups = {};
+        var taken = [];
+
         function news(next) {
             var tasks = newsFeeds.map(function (f, idx) {
                 return function (done) {
                     io.text(f.u, function (err, text) {
+                        var raw, kept, c;
                         if (err) { diag.push({ n: "Noticias: " + f.n, ok: false, msg: String(err) }); }
                         else {
                             try {
-                                newsLists[idx] = S.parseRss(text, f.n, 10).map(S.splitSource);
-                                diag.push({ n: "Noticias: " + f.n, ok: newsLists[idx].length > 0, msg: newsLists[idx].length + " titulares" });
+                                raw = S.parseRss(text, f.n, 16).map(S.splitSource);
+                                c = f.c || "dep";
+                                kept = S.pickNews(raw, c, 4, now, taken);
+                                if (!groups[c]) { groups[c] = { w: f.w || 2, items: [] }; }
+                                groups[c].items = groups[c].items.concat(kept);
+                                if (f.w && f.w > groups[c].w) { groups[c].w = f.w; }
+                                diag.push({ n: "Noticias: " + f.n, ok: raw.length > 0, msg: raw.length + " recibidos · " + kept.length + " útiles" });
                             } catch (e) { diag.push({ n: "Noticias: " + f.n, ok: false, msg: "formato" }); }
                         }
                         done();
                     });
                 };
             });
-            pool(tasks, 2, next);
+            pool(tasks, 3, next);
         }
 
         espn(function () {
             function afterEvents() {
                 news(function () {
-                    var lists = [], i;
-                    for (i = 0; i < newsFeeds.length; i++) { if (newsLists[i]) { lists.push(newsLists[i]); } }
-                    cb({ events: events, news: S.mixNews(lists, 12), diag: diag });
+                    var mixed = S.mixTopics(groups, 30).map(function (n) { return { ti: n.ti, c: n.c, t: n.t, id: n.id }; });
+                    cb({ events: events, news: mixed, diag: diag });
                 });
             }
             if (events.length < 3) { tsdb(afterEvents); } else { afterEvents(); }
