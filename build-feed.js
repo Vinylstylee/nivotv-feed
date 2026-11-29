@@ -29,6 +29,6 @@ X.collect(io, now, X.NEWS_FEEDS, function (res) {
     });
     res.diag.forEach(function (d) { console.log((d.ok ? "OK    " : "FALLA ") + d.n + ": " + d.msg); });
     fs.mkdirSync("docs", { recursive: true });
-    fs.writeFileSync("docs/feed.json", JSON.stringify({ v: 2, t: now, events: res.events, news: res.news }));
+    fs.writeFileSync("docs/feed.json", JSON.stringify({ v: 3, t: now, events: res.events, news: res.news }));
     console.log("eventos:", res.events.length, "titulares:", res.news.length);
 });

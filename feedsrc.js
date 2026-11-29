@@ -51,9 +51,13 @@
         { n: "Béisbol", c: "dep", w: 2, u: gn("MLB+b%C3%A9isbol") },
         { n: "UFC y boxeo", c: "dep", w: 2, u: gn("UFC+OR+boxeo") },
         { n: "Tecnología", c: "tec", w: 3, u: gn("tecnolog%C3%ADa+inteligencia+artificial+OR+celulares") },
+        { n: "Gadgets", c: "tec", w: 3, u: gn("Apple+OR+Samsung+OR+Google+OR+Tesla+lanzamiento") },
         { n: "Economía", c: "eco", w: 3, u: gn("econom%C3%ADa+d%C3%B3lar+OR+inflaci%C3%B3n+Colombia") },
+        { n: "Mercados", c: "eco", w: 3, u: gn("petr%C3%B3leo+OR+bitcoin+OR+bolsa+OR+empleo+Colombia") },
         { n: "Videojuegos", c: "gam", w: 2, u: gn("videojuegos+PlayStation+OR+Xbox+OR+Nintendo") },
-        { n: "Cine y series", c: "cin", w: 2, u: gn("cine+estrenos+OR+series+Netflix") }
+        { n: "Juegos PC", c: "gam", w: 2, u: gn("Fortnite+OR+Steam+OR+GTA+OR+esports") },
+        { n: "Cine y series", c: "cin", w: 2, u: gn("cine+estrenos+OR+series+Netflix") },
+        { n: "Entretenimiento", c: "cin", w: 2, u: gn("pel%C3%ADculas+OR+Hollywood+OR+Disney+OR+HBO+OR+m%C3%BAsica+famosos") }
     ];
 
     // etiqueta que se muestra en la cinta para cada tema
@@ -503,7 +507,7 @@
                             try {
                                 raw = S.parseRss(text, f.n, 16).map(S.splitSource);
                                 c = f.c || "dep";
-                                kept = S.pickNews(raw, c, 4, now, taken);
+                                kept = S.pickNews(raw, c, 7, now, taken);
                                 if (!groups[c]) { groups[c] = { w: f.w || 2, items: [] }; }
                                 groups[c].items = groups[c].items.concat(kept);
                                 if (f.w && f.w > groups[c].w) { groups[c].w = f.w; }
@@ -520,7 +524,7 @@
         espn(function () {
             function afterEvents() {
                 news(function () {
-                    var mixed = S.mixTopics(groups, 30).map(function (n) { return { ti: n.ti, c: n.c, t: n.t, id: n.id }; });
+                    var mixed = S.mixTopics(groups, 120).map(function (n) { return { ti: n.ti, c: n.c, t: n.t, id: n.id }; });
                     cb({ events: events, news: mixed, diag: diag });
                 });
             }
