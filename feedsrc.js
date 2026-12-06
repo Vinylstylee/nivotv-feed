@@ -164,6 +164,12 @@
         return t ? (t.shortDisplayName || t.displayName || t.name || "") : (c && c.athlete ? (c.athlete.shortName || c.athlete.displayName || "") : "");
     }
 
+    S.leagueOf = function (e) {
+        var i;
+        for (i = 0; i < S.LEAGUES.length; i++) { if (S.LEAGUES[i].k === e.k || S.LEAGUES[i].n === e.lg) { return S.LEAGUES[i]; } }
+        return null;
+    };
+
     S.espnEvents = function (json, lg) {
         var out = [];
         var evs = json && json.events ? json.events : [];
@@ -199,7 +205,7 @@
             }
             out.push({
                 id: String(ev.id || (lg.k + t + ti)),
-                lg: lg.n, ic: lg.ic, w: lg.w, t: t, st: ty, ti: ti,
+                lg: lg.n, k: lg.k, ic: lg.ic, w: lg.w, t: t, st: ty, ti: ti,
                 sa: h && ty !== "pre" ? String(h.score === undefined ? "" : h.score) : "",
                 sb: a && ty !== "pre" ? String(a.score === undefined ? "" : a.score) : "",
                 tv: tv.slice(0, 4).join(", "),
