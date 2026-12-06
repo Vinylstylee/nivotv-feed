@@ -44,24 +44,36 @@
     S.NEWS_FEEDS = [
         { n: "Fútbol", c: "fut", w: 5, u: gn("f%C3%BAtbol") },
         { n: "Fútbol colombiano", c: "fut", w: 5, u: gn("f%C3%BAtbol+colombiano+OR+Selecci%C3%B3n+Colombia") },
+        { n: "Fútbol internacional", c: "fut", w: 4, u: gn("Champions+League+OR+LaLiga+OR+Premier+League+OR+Copa+Libertadores") },
         { n: "NBA", c: "nba", w: 4, u: gn("NBA") },
         { n: "Tenis", c: "ten", w: 3, u: gn("tenis+ATP+OR+WTA+OR+Grand+Slam") },
         { n: "Fórmula 1", c: "dep", w: 2, u: gn("F%C3%B3rmula+1") },
         { n: "Ciclismo", c: "dep", w: 2, u: gn("ciclismo") },
         { n: "Béisbol", c: "dep", w: 2, u: gn("MLB+b%C3%A9isbol") },
         { n: "UFC y boxeo", c: "dep", w: 2, u: gn("UFC+OR+boxeo") },
+        { n: "NFL y otros", c: "dep", w: 2, u: gn("NFL+OR+golf+OR+atletismo+OR+Juegos+Ol%C3%ADmpicos") },
         { n: "Tecnología", c: "tec", w: 3, u: gn("tecnolog%C3%ADa+inteligencia+artificial+OR+celulares") },
         { n: "Gadgets", c: "tec", w: 3, u: gn("Apple+OR+Samsung+OR+Google+OR+Tesla+lanzamiento") },
+        { n: "Software y seguridad", c: "tec", w: 2, u: gn("ciberseguridad+OR+Windows+OR+Android+OR+Microsoft+OR+OpenAI") },
         { n: "Economía", c: "eco", w: 3, u: gn("econom%C3%ADa+d%C3%B3lar+OR+inflaci%C3%B3n+Colombia") },
         { n: "Mercados", c: "eco", w: 3, u: gn("petr%C3%B3leo+OR+bitcoin+OR+bolsa+OR+empleo+Colombia") },
+        { n: "Negocios", c: "eco", w: 2, u: gn("empresas+OR+emprendimiento+OR+inversi%C3%B3n+OR+criptomonedas") },
+        { n: "Colombia", c: "col", w: 3, u: gn("Colombia+noticias+OR+Bogot%C3%A1+OR+Medell%C3%ADn+OR+Cali") },
+        { n: "Colombia política", c: "col", w: 2, u: gn("Colombia+gobierno+OR+Congreso+OR+Petro") },
+        { n: "Mundo", c: "mun", w: 3, u: gn("internacional+OR+mundo+OR+ONU+OR+Estados+Unidos+OR+Europa") },
+        { n: "Latinoamérica", c: "mun", w: 2, u: gn("Latinoam%C3%A9rica+OR+M%C3%A9xico+OR+Argentina+OR+Venezuela+OR+Brasil") },
         { n: "Videojuegos", c: "gam", w: 2, u: gn("videojuegos+PlayStation+OR+Xbox+OR+Nintendo") },
         { n: "Juegos PC", c: "gam", w: 2, u: gn("Fortnite+OR+Steam+OR+GTA+OR+esports") },
         { n: "Cine y series", c: "cin", w: 2, u: gn("cine+estrenos+OR+series+Netflix") },
-        { n: "Entretenimiento", c: "cin", w: 2, u: gn("pel%C3%ADculas+OR+Hollywood+OR+Disney+OR+HBO+OR+m%C3%BAsica+famosos") }
+        { n: "Entretenimiento", c: "cin", w: 2, u: gn("pel%C3%ADculas+OR+Hollywood+OR+Disney+OR+HBO+OR+m%C3%BAsica+famosos") },
+        { n: "Ciencia", c: "cie", w: 2, u: gn("ciencia+OR+NASA+OR+astronom%C3%ADa+OR+descubrimiento") },
+        { n: "Medio ambiente", c: "cie", w: 1, u: gn("clima+OR+medio+ambiente+OR+animales+OR+naturaleza") },
+        { n: "Salud", c: "sal", w: 2, u: gn("salud+OR+medicina+OR+nutrici%C3%B3n+OR+bienestar") },
+        { n: "Música", c: "mus", w: 2, u: gn("m%C3%BAsica+OR+concierto+OR+reguet%C3%B3n+OR+vallenato+OR+Shakira") }
     ];
 
     // etiqueta que se muestra en la cinta para cada tema
-    S.CAT_LABEL = { fut: "FÚTBOL", nba: "NBA", ten: "TENIS", dep: "DEPORTES", tec: "TECNOLOGÍA", eco: "ECONOMÍA", gam: "GAMING", cin: "CINE" };
+    S.CAT_LABEL = { fut: "FÚTBOL", nba: "NBA", ten: "TENIS", dep: "DEPORTES", tec: "TECNOLOGÍA", eco: "ECONOMÍA", gam: "GAMING", cin: "CINE", col: "COLOMBIA", mun: "MUNDO", cie: "CIENCIA", sal: "SALUD", mus: "MÚSICA" };
 
     // Respaldo de eventos: TheSportsDB (clave gratuita publica 123). id = liga en TheSportsDB
     S.TSDB_LEAGUES = [
@@ -505,9 +517,9 @@
                         if (err) { diag.push({ n: "Noticias: " + f.n, ok: false, msg: String(err) }); }
                         else {
                             try {
-                                raw = S.parseRss(text, f.n, 16).map(S.splitSource);
+                                raw = S.parseRss(text, f.n, 30).map(S.splitSource);
                                 c = f.c || "dep";
-                                kept = S.pickNews(raw, c, 7, now, taken);
+                                kept = S.pickNews(raw, c, 12, now, taken);
                                 if (!groups[c]) { groups[c] = { w: f.w || 2, items: [] }; }
                                 groups[c].items = groups[c].items.concat(kept);
                                 if (f.w && f.w > groups[c].w) { groups[c].w = f.w; }
@@ -524,7 +536,7 @@
         espn(function () {
             function afterEvents() {
                 news(function () {
-                    var mixed = S.mixTopics(groups, 120).map(function (n) { return { ti: n.ti, c: n.c, t: n.t, id: n.id }; });
+                    var mixed = S.mixTopics(groups, 420).map(function (n) { return { ti: n.ti, c: n.c, t: n.t, id: n.id }; });
                     cb({ events: events, news: mixed, diag: diag });
                 });
             }
