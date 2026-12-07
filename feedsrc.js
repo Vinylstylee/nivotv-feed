@@ -38,7 +38,8 @@
 
     // Noticias en espanol (RSS publicos de Google Noticias, edicion Colombia; sin clave), por TEMAS.
     //   c = tema (etiqueta de color en la cinta), w = peso (cuanto aparece frente a los demas), k = cuantas guarda.
-    // Deportes con prioridad (futbol, NBA, tenis); luego otros deportes, tecnologia, economia, gaming y cine.
+    // PRIORIDAD: deportes (futbol, NBA, tenis; luego otros deportes), tecnologia, economia, Colombia, mundo, gaming, cine,
+    // ciencia, salud, musica y, al final, religion.
     // Los titulares llegan como "Titular - Medio": se separa el medio y NO se muestra.
     function gn(q) { return "https://news.google.com/rss/search?q=" + q + "+when:1d&hl=es-419&gl=CO&ceid=CO:es-419"; }
     S.NEWS_FEEDS = [
@@ -69,11 +70,13 @@
         { n: "Ciencia", c: "cie", w: 2, u: gn("ciencia+OR+NASA+OR+astronom%C3%ADa+OR+descubrimiento") },
         { n: "Medio ambiente", c: "cie", w: 1, u: gn("clima+OR+medio+ambiente+OR+animales+OR+naturaleza") },
         { n: "Salud", c: "sal", w: 2, u: gn("salud+OR+medicina+OR+nutrici%C3%B3n+OR+bienestar") },
-        { n: "Música", c: "mus", w: 2, u: gn("m%C3%BAsica+OR+concierto+OR+reguet%C3%B3n+OR+vallenato+OR+Shakira") }
+        { n: "Música", c: "mus", w: 2, u: gn("m%C3%BAsica+OR+concierto+OR+reguet%C3%B3n+OR+vallenato+OR+Shakira") },
+        { n: "Religión", c: "rel", w: 1, u: gn("Vaticano+OR+Papa+OR+Iglesia+cat%C3%B3lica+OR+obispos") },
+        { n: "Fe y comunidad", c: "rel", w: 1, u: gn("cristianos+OR+evang%C3%A9licos+OR+religi%C3%B3n+OR+Semana+Santa+OR+peregrinaci%C3%B3n") }
     ];
 
     // etiqueta que se muestra en la cinta para cada tema
-    S.CAT_LABEL = { fut: "FÚTBOL", nba: "NBA", ten: "TENIS", dep: "DEPORTES", tec: "TECNOLOGÍA", eco: "ECONOMÍA", gam: "GAMING", cin: "CINE", col: "COLOMBIA", mun: "MUNDO", cie: "CIENCIA", sal: "SALUD", mus: "MÚSICA" };
+    S.CAT_LABEL = { fut: "FÚTBOL", nba: "NBA", ten: "TENIS", dep: "DEPORTES", tec: "TECNOLOGÍA", eco: "ECONOMÍA", gam: "GAMING", cin: "CINE", col: "COLOMBIA", mun: "MUNDO", cie: "CIENCIA", sal: "SALUD", mus: "MÚSICA", rel: "RELIGIÓN" };
 
     // Respaldo de eventos: TheSportsDB (clave gratuita publica 123). id = liga en TheSportsDB
     S.TSDB_LEAGUES = [
@@ -163,6 +166,13 @@
         var t = c && c.team;
         return t ? (t.shortDisplayName || t.displayName || t.name || "") : (c && c.athlete ? (c.athlete.shortName || c.athlete.displayName || "") : "");
     }
+
+    // duracion maxima razonable de un evento en juego (ms); pasado ese tiempo un "en vivo" sin datos nuevos ya no se muestra
+    S.maxDur = function (e) {
+        var k = String(e.k || "");
+        var h = /^soccer/.test(k) ? 3.4 : (/^basketball/.test(k) ? 3.6 : (/^tennis/.test(k) ? 7 : (/^baseball/.test(k) ? 4.8 : (/^football/.test(k) ? 4.2 : (/^hockey/.test(k) ? 3.6 : (/^(mma|racing|golf)/.test(k) ? 7 : 4.5))))));
+        return h * 3600000;
+    };
 
     S.leagueOf = function (e) {
         var i;
@@ -347,18 +357,23 @@
 
     var BAD = /(\ben vivo\b|minuto a minuto|\bvideo\b|\bfotos?\b|galer[ií]a|\bsuscr[ií]b|\bm[aá]s noticias\b|\bdirecto\b|[?]\s*$|\bno vas a creer|\bimpactante|\bincre[ií]ble\b|\bte (?:sorprender|dejar)|\bqu[eé] (?:hay|pasa) con\b|^\W*(?:así|esto|este es|estos son|estas son)\b)/i;
 
+    // titulares gancho que no dicen el dato ("esto fue lo que pasó", "la razón", "lo que debes saber"...)
+    var TEASER = /(\b(?:esto|eso|esta|este) (?:fue|es|dijo|pas[oó]|ocurri[oó]|sucedi[oó]|revel[oó]|hizo)\b|\blo que (?:se sabe|debes|debe|hay que|dijo|pas[oó]|nadie|revel)|\btodo lo que\b|\b(?:la|el) (?:raz[oó]n|motivo|verdad|secreto|clave|causa) (?:de|por|detr[aá]s)|\bpor esta raz[oó]n\b|\blas claves\b|\blos detalles\b|\bconoce\b|\bdescubre\b|\bmira\b|\bentérate\b|\bsorprendente\b|\bpolémica\b.*\bpor\b|\bqu[eé] significa\b|\bc[oó]mo (?:ver|saber|hacer)\b|\bpaso a paso\b|\bla (?:impactante|insólita|curiosa) )/i;
+    var FACT = /\b(?:anunci[oó]|aprob[oó]|muri[oó]|gan[oó]|perdi[oó]|empat[oó]|confirm[oó]|lanz[oó]|present[oó]|subi[oó]|baj[oó]|cay[oó]|registr[oó]|firm[oó]|orden[oó]|detuvo|captur[oó]|asumi[oó]|renunci[oó]|elimin[oó]|clasific[oó]|derrot[oó]|vence|golea|alcanza|supera|llega|pierde|gana|sube|baja|cae|aprueba|anuncia|lanza|presenta|confirma|firma|ordena|publica|inaugura)\b/i;
+
     // puntaje de un titular (0 = descartar). now: ms UTC
     S.headlineScore = function (n, now) {
         var ti = n.ti, len = ti.length, up = 0, i, c, sc = 3, age;
         if (len < 42 || len > 118) { return 0; }
         if (/(…|\.\.\.|:|,|\bde|\bla|\bel|\ben|\bcon|\by|\bque)\s*$/i.test(ti)) { return 0; }   // cortado
         if (ti.split(" ").length < 6) { return 0; }
-        if (BAD.test(ti)) { return 0; }
+        if (BAD.test(ti) || TEASER.test(ti)) { return 0; }
         for (i = 0; i < len; i++) { c = ti.charAt(i); if (c >= "A" && c <= "Z") { up++; } }
         if (up / len > 0.45) { return 0; }                                      // TODO EN MAYUSCULAS
         if (/\d/.test(ti)) { sc += 2; }                                         // cifras, marcadores, fechas
         if (/\b[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+ [A-ZÁÉÍÓÚÑ][a-záéíóúñ]+/.test(ti.substr(1))) { sc += 1; }   // nombres propios
         if (len >= 55 && len <= 100) { sc += 1; }
+        if (FACT.test(ti)) { sc += 2; }                                         // dice que paso algo
         if (n.t) {
             age = (now - n.t) / 3600000;
             if (age > 36) { return 0; }
